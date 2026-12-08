@@ -1,0 +1,118 @@
+species,turtle_id,size,sex
+Green turtles,GT001,50-70 cm,Unknown
+Green turtles,GT002,30-50 cm,Unknown
+Green turtles,GT003,50-70 cm,Unknown
+Green turtles,GT004,30-50 cm,Unknown
+Green turtles,GT005,50-70 cm,Unknown
+Green turtles,GT006,< 30 cm,Unknown
+Green turtles,GT007,30-50 cm,Unknown
+Green turtles,GT008,30-50 cm,Unknown
+Green turtles,GT009,30-50 cm,Unknown
+Green turtles,GT010,30-50 cm,Unknown
+Green turtles,GT011,30-50 cm,Unknown
+Green turtles,GT012,30-50 cm,Unknown
+Green turtles,GT013,< 30 cm,Unknown
+Green turtles,GT014,50-70 cm,Unknown
+Green turtles,GT015,30-50 cm,Unknown
+Green turtles,GT016,30-50 cm,Unknown
+Green turtles,GT017,30-50 cm,Unknown
+Green turtles,GT018,50-70 cm,Unknown
+Green turtles,GT019,< 30 cm,Unknown
+Green turtles,GT020,< 30 cm,Unknown
+Green turtles,GT021,30-50 cm,Unknown
+Green turtles,GT022,30-50 cm,Unknown
+Green turtles,GT023,30-50 cm,Unknown
+Green turtles,GT024,30-50 cm,Unknown
+Green turtles,GT025,< 30 cm,Unknown
+Green turtles,GT026,30-50 cm,Unknown
+Green turtles,GT027,30-50 cm,Unknown
+Green turtles,GT028,< 30 cm,Unknown
+Green turtles,GT029,30-50 cm,Unknown
+Green turtles,GT030,50-70 cm,Unknown
+Green turtles,GT031,30-50 cm,Unknown
+Green turtles,GT032,< 30 cm,Unknown
+Green turtles,GT033,30-50 cm,Unknown
+Green turtles,GT034,70-90 cm,Male
+Green turtles,GT035,< 30 cm,Unknown
+Green turtles,GT036,30-50 cm,Unknown
+Green turtles,GT037,30-50 cm,Unknown
+Green turtles,GT038,50-70 cm,Unknown
+Green turtles,GT039,30-50 cm,Unknown
+Green turtles,GT040,< 30 cm,Unknown
+Green turtles,GT041,< 30 cm,Unknown
+Green turtles,GT042,< 30 cm,Unknown
+Green turtles,GT043,< 30 cm,Unknown
+Green turtles,GT044,30-50 cm,Unknown
+Loggerhead turtles,BT001,90-110 cm,Female
+Loggerhead turtles,BT002,90-110 cm,Male
+Loggerhead turtles,BT003,70-90 cm,Male
+Loggerhead turtles,BT004,90-110 cm,Female
+Loggerhead turtles,BT005,90-110 cm,Male
+Loggerhead turtles,BT006,110-150 cm,Male
+Loggerhead turtles,BT007,110-150 cm,Female
+Loggerhead turtles,BT008,90-110 cm,Male
+Loggerhead turtles,BT009,90-110 cm,Male
+Loggerhead turtles,BT010,70-90 cm,Female
+Loggerhead turtles,BT011,90-110 cm,Male
+Loggerhead turtles,BT012,110-150 cm,Male
+Loggerhead turtles,BT013,110-150 cm,Male
+Loggerhead turtles,BT014,90-110 cm,Male
+Loggerhead turtles,BT015,90-110 cm,Male
+Loggerhead turtles,BT016,90-110 cm,Male
+Loggerhead turtles,BT017,70-90 cm,Female
+Loggerhead turtles,BT018,90-110 cm,Female
+Loggerhead turtles,BT019,70-90 cm,Male
+Loggerhead turtles,BT020,90-110 cm,Female
+Loggerhead turtles,BT021,90-110 cm,Female
+Loggerhead turtles,BT022,90-110 cm,Male
+Loggerhead turtles,BT023,90-110 cm,Male
+Loggerhead turtles,BT024,90-110 cm,Male
+Loggerhead turtles,BT025,90-110 cm,Male
+Loggerhead turtles,BT026,110-150 cm,Male
+Loggerhead turtles,BT027,110-150 cm,Male
+Loggerhead turtles,BT028,90-110 cm,Female
+Loggerhead turtles,BT029,90-110 cm,Female
+Loggerhead turtles,BT030,90-110 cm,Male
+Loggerhead turtles,BT031,110-150 cm,Male
+Loggerhead turtles,BT032,90-110 cm,Female
+Loggerhead turtles,BT033,110-150 cm,Male
+Loggerhead turtles,BT034,90-110 cm,Female
+Loggerhead turtles,BT035,90-110 cm,Female
+Loggerhead turtles,BT036,90-110 cm,Female
+Loggerhead turtles,BT037,90-110 cm,Male
+Loggerhead turtles,BT038,90-110 cm,Female
+Loggerhead turtles,BT039,90-110 cm,Male
+Loggerhead turtles,BT040,110-150 cm,Male
+Loggerhead turtles,BT041,90-110 cm,Female
+Loggerhead turtles,BT042,110-150 cm,Male
+Loggerhead turtles,BT043,90-110 cm,Female
+Loggerhead turtles,BT044,90-110 cm,Male
+Loggerhead turtles,BT045,90-110 cm,Male
+Loggerhead turtles,BT046,90-110 cm,Female
+Loggerhead turtles,BT047,90-110 cm,Male
+Loggerhead turtles,BT048,90-110 cm,Male
+Loggerhead turtles,BT049,90-110 cm,Male
+Loggerhead turtles,BT050,90-110 cm,Male
+Loggerhead turtles,BT051,90-110 cm,Male
+Loggerhead turtles,BT052,90-110 cm,Female
+Loggerhead turtles,BT053,90-110 cm,Male
+Loggerhead turtles,BT054,90-110 cm,Male
+Loggerhead turtles,BT055,90-110 cm,Male
+Loggerhead turtles,BT056,90-110 cm,Male
+Loggerhead turtles,BT057,90-110 cm,Male
+Loggerhead turtles,BT058,90-110 cm,Male
+Loggerhead turtles,BT059,90-110 cm,Male
+Loggerhead turtles,BT060,90-110 cm,Female
+Loggerhead turtles,BT061,90-110 cm,Male
+Loggerhead turtles,BT062,90-110 cm,Male
+Loggerhead turtles,BT063,90-110 cm,Male
+Loggerhead turtles,BT064,90-110 cm,Female
+Loggerhead turtles,BT065,90-110 cm,Male
+Loggerhead turtles,BT066,90-110 cm,Female
+Loggerhead turtles,BT067,50-70 cm,Female
+Loggerhead turtles,BT068,70-90 cm,Female
+Loggerhead turtles,BT069,70-90 cm,Female
+Loggerhead turtles,BT070,90-110 cm,Male
+Loggerhead turtles,BT071,90-110 cm,Male
+Loggerhead turtles,BT072,70-90 cm,Unknown
+Loggerhead turtles,BT073,90-110 cm,Female

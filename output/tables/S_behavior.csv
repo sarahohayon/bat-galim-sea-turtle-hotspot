@@ -1,0 +1,17 @@
+species,behavior,n,n_with_behavior,percent
+Green turtle,swimming,239,364,65.7
+Green turtle,eating + swimming,81,364,22.3
+Green turtle,resting + swimming,18,364,4.9
+Green turtle,eating + resting + swimming,13,364,3.6
+Green turtle,eating,6,364,1.6
+Green turtle,resting,6,364,1.6
+Green turtle,eating + resting,1,364,0.3
+Loggerhead turtle,swimming,139,297,46.8
+Loggerhead turtle,eating + swimming,92,297,31
+Loggerhead turtle,eating,33,297,11.1
+Loggerhead turtle,resting + swimming,14,297,4.7
+Loggerhead turtle,eating + resting + swimming,8,297,2.7
+Loggerhead turtle,resting,8,297,2.7
+Loggerhead turtle,courtship + swimming,1,297,0.3
+Loggerhead turtle,sleeping,1,297,0.3
+Loggerhead turtle,sleeping + swimming,1,297,0.3

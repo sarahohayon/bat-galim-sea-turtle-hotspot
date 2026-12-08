@@ -1,0 +1,7 @@
+species,method,residents,mean,sd
+Green turtle,"effort-weighted, threshold 0.4",9,0.94,0.13
+Loggerhead turtle,"effort-weighted, threshold 0.4",7,0.76,0.17
+Green turtle,threshold 0.3,10,NA,NA
+Loggerhead turtle,threshold 0.3,10,NA,NA
+Green turtle,threshold 0.5,8,NA,NA
+Loggerhead turtle,threshold 0.5,6,NA,NA

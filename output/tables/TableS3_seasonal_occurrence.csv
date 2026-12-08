@@ -1,0 +1,9 @@
+species,season,individuals,mean,sd,mean_uncorrected,sd_uncorrected,days
+Green turtle,Winter,44,0.01,0.05,0,0.01,16
+Green turtle,Spring,44,0.32,0.35,0.28,0.33,86
+Green turtle,Summer,44,0.29,0.34,0.27,0.33,95
+Green turtle,Autumn,44,0.38,0.35,0.46,0.35,161
+Loggerhead turtle,Winter,73,0.12,0.28,0.06,0.19,16
+Loggerhead turtle,Spring,73,0.25,0.38,0.25,0.37,86
+Loggerhead turtle,Summer,73,0.33,0.42,0.33,0.42,95
+Loggerhead turtle,Autumn,73,0.31,0.4,0.36,0.41,161

@@ -1,0 +1,16 @@
+species,turtle_id,first_seen,last_seen,encounters,years_seen,years_available,season_units_seen,fidelity,fidelity_effort_weighted
+Green turtle,GT003,2020-10-07,2025-10-04,29,6,5,9,1,1
+Green turtle,GT004,2022-11-18,2025-11-08,48,4,3,9,1,1
+Green turtle,GT005,2020-10-29,2025-11-13,53,6,5,10,1,1
+Green turtle,GT008,2022-12-04,2025-10-22,44,4,3,9,1,1
+Green turtle,GT010,2022-06-10,2025-11-12,25,4,3,8,1,1
+Green turtle,GT011,2022-06-10,2025-11-19,15,4,3,6,1,1
+Green turtle,GT038,2020-10-14,2025-10-29,15,6,5,8,1,1
+Green turtle,GT015,2019-11-09,2025-10-26,9,5,6,6,0.67,0.88
+Loggerhead turtle,BT002,2022-11-14,2025-09-07,9,4,3,5,1,1
+Loggerhead turtle,BT015,2020-10-12,2025-11-03,9,5,5,6,0.8,0.95
+Loggerhead turtle,BT004,2022-11-21,2024-12-09,15,3,3,8,0.67,0.39
+Loggerhead turtle,BT007,2016-10-04,2025-11-07,13,7,9,9,0.67,0.78
+Loggerhead turtle,BT008,2018-10-15,2025-11-20,10,5,7,8,0.57,0.76
+Loggerhead turtle,BT014,2018-06-04,2025-11-08,9,5,7,8,0.57,0.65
+Loggerhead turtle,BT010,2018-04-15,2022-11-18,8,4,7,5,0.43,0.15

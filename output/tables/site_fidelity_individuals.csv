@@ -1,0 +1,118 @@
+species,turtle_id,first,last,first_year,encounters,years_seen,years_available,years_resighted,fidelity,fidelity_effort_weighted,class,class_effort_weighted,class_thr_0.3,class_thr_0.5
+Green turtle,GT001,2020-06-17,2024-06-04,2020,3,3,5,2,0.4,0.23693379790940766,Transient,Transient,Resident,Transient
+Green turtle,GT002,2019-10-22,2019-11-22,2019,3,1,6,0,0,0,Transient,Transient,Transient,Transient
+Green turtle,GT003,2020-10-07,2025-10-04,2020,29,6,5,5,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT004,2022-11-18,2025-11-08,2022,48,4,3,3,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT005,2020-10-29,2025-11-13,2020,53,6,5,5,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT006,2023-10-10,2023-11-14,2023,8,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT007,2020-10-27,2025-10-08,2020,8,3,5,2,0.4,0.5993031358885017,Transient,Resident,Resident,Transient
+Green turtle,GT008,2022-12-04,2025-10-22,2022,44,4,3,3,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT009,2023-10-26,2025-11-14,2023,18,3,2,2,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT010,2022-06-10,2025-11-12,2022,25,4,3,3,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT011,2022-06-10,2025-11-19,2022,15,4,3,3,1,1,Resident,Resident,Resident,Resident
+Green turtle,GT012,2023-10-30,2023-12-31,2023,4,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT013,2023-11-04,2025-06-20,2023,5,3,2,2,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT014,2023-11-09,2025-11-20,2023,38,3,2,2,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT015,2019-11-09,2025-10-26,2019,9,5,6,4,0.6666666666666666,0.8838709677419355,Resident,Resident,Resident,Resident
+Green turtle,GT016,2023-10-31,2025-11-07,2023,15,3,2,2,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT017,2024-10-14,2025-10-22,2024,11,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT018,2023-10-28,2025-09-24,2023,6,2,2,1,0.5,0.7417840375586855,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT019,2024-10-14,2025-11-08,2024,25,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT020,2023-11-12,2024-06-04,2023,2,2,2,1,0.5,0.25821596244131456,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT021,2024-10-29,2025-06-06,2024,2,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT023,2018-09-09,2018-09-09,2018,1,1,7,0,0,0,Transient,Transient,Transient,Transient
+Green turtle,GT024,2022-12-12,2022-12-12,2022,1,1,3,0,0,0,Transient,Transient,Transient,Transient
+Green turtle,GT025,2023-08-24,2023-08-24,2023,1,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT026,2023-09-25,2023-09-25,2023,1,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT027,2024-09-07,2024-09-07,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT028,2024-10-12,2024-10-12,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT038,2020-10-14,2025-10-29,2020,15,6,5,5,1,1,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT001,2021-11-15,2024-09-29,2021,2,2,4,1,0.25,0.20146520146520147,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT002,2022-11-14,2025-09-07,2022,9,4,3,3,1,1,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT003,2017-08-10,2017-08-31,2017,2,1,8,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT004,2022-11-21,2024-12-09,2022,15,3,3,2,0.6666666666666666,0.3923076923076923,Resident,Transient,Resident,Resident
+Loggerhead turtle,BT005,2021-04-19,2021-05-02,2021,5,1,4,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT006,2024-09-11,2025-12-06,2024,10,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT007,2016-10-04,2025-11-07,2016,13,7,9,6,0.6666666666666666,0.7837078651685393,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT008,2018-10-15,2025-11-20,2018,10,5,7,4,0.5714285714285714,0.7575757575757576,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT009,2018-08-31,2019-11-24,2018,4,2,7,1,0.14285714285714285,0.06060606060606061,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT010,2018-04-15,2022-11-18,2018,8,4,7,3,0.42857142857142855,0.15151515151515152,Resident,Transient,Resident,Transient
+Loggerhead turtle,BT011,2018-09-18,2024-01-03,2018,4,3,7,2,0.2857142857142857,0.22727272727272727,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT012,2016-10-15,2024-11-01,2016,4,4,9,3,0.3333333333333333,0.2696629213483146,Transient,Transient,Resident,Transient
+Loggerhead turtle,BT013,2018-11-03,2020-11-10,2018,5,2,7,1,0.14285714285714285,0.0696969696969697,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT014,2018-06-04,2025-11-08,2018,9,5,7,4,0.5714285714285714,0.6515151515151515,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT015,2020-10-12,2025-11-03,2020,9,5,5,4,0.8,0.9547038327526133,Resident,Resident,Resident,Resident
+Loggerhead turtle,BT016,2024-05-18,2025-10-05,2024,9,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT017,2017-07-10,2017-08-09,2017,2,1,8,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT018,2019-11-23,2020-10-29,2019,3,2,6,1,0.16666666666666666,0.07419354838709677,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT019,2017-12-05,2017-12-05,2017,1,1,8,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT020,2018-04-01,2018-04-01,2018,1,1,7,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT021,2018-05-22,2018-05-22,2018,1,1,7,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT022,2018-05-23,2018-05-23,2018,1,1,7,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT023,2018-06-04,2020-08-24,2018,4,3,7,2,0.2857142857142857,0.1303030303030303,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT024,2018-10-09,2019-10-19,2018,2,2,7,1,0.14285714285714285,0.06060606060606061,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT025,2018-10-19,2019-05-24,2018,2,2,7,1,0.14285714285714285,0.06060606060606061,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT026,2018-11-01,2018-11-01,2018,1,1,7,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT027,2018-11-03,2025-10-25,2018,8,3,7,2,0.2857142857142857,0.6454545454545455,Transient,Resident,Transient,Transient
+Loggerhead turtle,BT028,2019-06-10,2019-06-10,2019,1,1,6,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT029,2019-06-10,2023-06-05,2019,4,2,6,1,0.16666666666666666,0.15161290322580645,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT030,2019-06-11,2025-09-12,2019,2,2,6,1,0.16666666666666666,0.5096774193548387,Transient,Resident,Transient,Transient
+Loggerhead turtle,BT031,2019-06-27,2019-06-27,2019,1,1,6,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT032,2019-08-01,2019-08-01,2019,1,1,6,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT033,2019-08-25,2024-10-11,2019,3,3,6,2,0.3333333333333333,0.25161290322580643,Transient,Transient,Resident,Transient
+Loggerhead turtle,BT034,2023-10-14,2023-10-14,2023,1,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT035,2020-10-05,2020-10-05,2020,1,1,5,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT036,2020-10-09,2020-10-09,2020,1,1,5,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT037,2024-04-08,2024-04-08,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT038,2020-11-11,2020-11-11,2020,1,1,5,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT039,2021-06-28,2021-06-28,2021,1,1,4,0,0,0,Transient,Transient,Transient,Transient
+Loggerhead turtle,BT040,2022-12-05,2024-12-21,2022,2,2,3,1,0.3333333333333333,0.21153846153846154,Transient,Transient,Resident,Transient
+Loggerhead turtle,BT041,2023-07-16,2025-07-14,2023,2,2,2,1,0.5,0.7417840375586855,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT042,2023-07-28,2023-07-28,2023,1,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT043,2023-09-21,2023-09-21,2023,1,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT044,2023-10-10,2023-10-23,2023,2,1,2,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT045,2023-10-28,2025-06-13,2023,3,3,2,2,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT046,2024-06-12,2024-06-12,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT047,2024-07-11,2024-07-11,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT048,2024-09-19,2025-07-11,2024,2,2,1,1,1,1,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT049,2024-10-07,2024-10-07,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT050,2024-10-12,2024-10-12,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT051,2024-10-15,2024-10-15,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT052,2024-10-16,2024-10-16,2024,1,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT053,2024-11-04,2024-11-16,2024,3,1,1,0,0,0,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT022,2025-04-30,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT029,2025-06-02,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT030,2025-06-15,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT031,2025-06-15,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT032,2025-06-20,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT033,2025-06-26,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT034,2025-07-15,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT035,2025-07-06,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT036,2025-08-31,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT037,2025-08-11,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT039,2025-09-07,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT040,2025-09-23,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT041,2025-09-24,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT042,2025-09-30,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT043,2025-11-09,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Green turtle,GT044,2025-11-09,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT054,2025-01-16,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT055,2025-02-01,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT056,2025-02-04,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT057,2025-02-04,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT058,2025-03-11,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT059,2025-05-08,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT060,2025-05-11,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT061,2025-06-02,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT062,2025-07-05,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT063,2025-07-11,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT064,2025-07-13,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT065,2025-07-19,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT066,2025-07-20,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT067,2025-08-06,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT068,2025-08-23,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT069,2025-08-30,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT070,2025-09-05,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT071,2025-09-12,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT072,2025-09-14,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified
+Loggerhead turtle,BT073,2025-10-04,NA,2025,NA,NA,0,NA,NA,NA,Recently identified,Recently identified,Recently identified,Recently identified

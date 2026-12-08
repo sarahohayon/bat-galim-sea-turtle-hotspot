@@ -1,0 +1,1552 @@
+---
+title: "Bat Galim sea turtles: closure tests, goodness of fit, CJS and POPAN models"
+author: "Yaly Mevorach"
+output: html_document
+---
+
+```{r setup}
+library(dplyr)
+library(ggplot2)
+library(lubridate)
+library(readr) 
+library(tidyr)
+library(tibble)
+library(R2ucare)
+library(patchwork)
+library(RMark)
+# RMark also needs Program MARK installed (http://www.phidot.org/software/mark/)
+library(secr)
+dir.create("../output/tables", recursive = TRUE, showWarnings = FALSE)
+dir.create("../output/figures", recursive = TRUE, showWarnings = FALSE)
+
+```
+
+Reading the data. Run this file from the models/ folder (knit it, or setwd() to models/).
+
+
+```{r data}
+# Data: anonymized photo-identification encounters, from the repository's data/ folder
+# (one row per encounter; identical to the catalogue used in the paper).
+# The column names are mapped to the names used in the rest of this script.
+data <- read.csv("../data/photoID_encounters_2016_2025.csv", stringsAsFactors = FALSE) %>%
+  rename(Turtle_ID = turtle_id, Turtle.name = turtle_name, Sea_turtle_species = species, size = size_class)
+data$observation_date <- ymd(data$observation_date)
+data$observation_time <- format(
+  lubridate::parse_date_time(data$observation_time, orders = c("HMS", "HM")),
+  "%H:%M:%S"
+)
+
+total_turtles <- nrow(data)
+# calculate effort
+# extract year
+data <- data %>%
+  mutate(year = year(observation_date))
+
+# number of days per year with at least one turtle sighting (descriptive only)
+sighting_days_per_year <- data %>%
+  distinct(observation_date) %>%
+  mutate(year = year(observation_date)) %>%
+  count(year, name = "sighting_days")
+
+all_survey_dates <- sort(unique(data$observation_date))
+
+# Remove unidentified turtles
+data <- data[ !grepl("\\?$", data$Turtle_ID), ]
+identified_turtles <- nrow(data)
+Mark_ratio <- identified_turtles/total_turtles
+
+# Split to sub dataframes based on species
+data$Sea_turtle_species <- trimws(data$Sea_turtle_species)
+unique(data$Sea_turtle_species)
+for (species in unique(data$Sea_turtle_species)) {
+  name <- make.names(species)
+  df <- subset(data, Sea_turtle_species == species)
+  assign(name, df)
+}
+
+build_pa <- function(df, all_dates) {
+  df <- df %>% mutate(observation_date = as.Date(observation_date))
+
+  PA_df <- df %>%
+    select(Turtle_ID, observation_date) %>%
+    distinct() %>%
+    filter(!is.na(Turtle_ID), !is.na(observation_date)) %>%
+    mutate(val = 1L) %>%
+    pivot_wider(
+      names_from  = observation_date,
+      values_from = val,
+      values_fill = 0,
+      names_sort  = TRUE
+    )
+
+  # add survey dates on which this species was not seen (all zeros),
+  # so every species shares the same set of sampling occasions
+  all_dates_chr <- as.character(sort(as.Date(all_dates)))
+  extra <- setdiff(setdiff(names(PA_df), "Turtle_ID"), all_dates_chr)
+  if (length(extra) > 0) {
+    warning("Sightings on dates outside all_dates were dropped: ",
+            paste(extra, collapse = ", "))
+  }
+  missing <- setdiff(all_dates_chr, names(PA_df))
+  PA_df[missing] <- 0L
+  PA_df <- PA_df[, c("Turtle_ID", all_dates_chr)]
+
+  # pretty date headers
+  date_cols <- setdiff(names(PA_df), "Turtle_ID")
+  names(PA_df)[match(date_cols, names(PA_df))] <- format(as.Date(date_cols), "%d/%m/%Y")
+
+  # matrix-style 0/1 table as data.frame
+  PA <- as.matrix(PA_df[, -1, drop = FALSE])
+  rownames(PA) <- PA_df$Turtle_ID
+  storage.mode(PA) <- "integer"
+
+  list(PA_df = PA_df, PA = as.data.frame(PA))
+}
+
+# Apply to both species
+res_Caretta  <- build_pa(Caretta.caretta, all_survey_dates)
+res_Chelonia <- build_pa(Chelonia.mydas,
+                         all_survey_dates[all_survey_dates >= as.Date("2018-01-01")])
+
+PA_Caretta  <- res_Caretta$PA
+PA_Chelonia <- res_Chelonia$PA
+```
+
+for loop to check how many individuals were observed for the first time each survey
+
+```{r first-detections}
+# ---- helper: keep only the first "1" per row, then count per column ----
+first_hits_and_counts <- function(PA_df) {
+  # PA_df is the 0/1 presence table (rows = Turtle_ID, cols = dates)
+  M <- as.matrix(PA_df)
+  storage.mode(M) <- "integer"
+
+  # find first 1 index in each row (NA if a row has no 1s)
+  first_idx <- apply(M, 1, function(x) {
+    i <- match(1L, x)
+    if (is.na(i)) NA_integer_ else i
+  })
+
+  # build PA1: zeros everywhere except the first 1 per row
+  PA1 <- matrix(0L, nrow = nrow(M), ncol = ncol(M),
+                dimnames = dimnames(M))
+  rows <- which(!is.na(first_idx))
+  if (length(rows)) {
+    PA1[cbind(rows, first_idx[rows])] <- 1L
+  }
+
+  # column counts of first hits
+  counterr <- colSums(PA1)
+
+  list(PA1 = as.data.frame(PA1), counterr = counterr)
+}
+
+# ---- apply to both species ----
+caretta_out  <- first_hits_and_counts(PA_Caretta)
+chelonia_out <- first_hits_and_counts(PA_Chelonia)
+
+# results:
+PA1_Caretta      <- caretta_out$PA1
+counterr_Caretta <- caretta_out$counterr
+
+PA1_Chelonia      <- chelonia_out$PA1
+counterr_Chelonia <- chelonia_out$counterr
+```
+
+Plot the discovery curve of the entire population by years
+
+```{r discovery-facets}
+# --- helper function ---
+build_comulative <- function(PA, counterr) {
+  # column names of PA are date strings like "31/07/2025"
+  dates <- as.Date(colnames(PA), format = "%d/%m/%Y")
+  years <- format(dates, "%Y")
+
+  comulative <- cumsum(counterr)
+  comulative_identification <- cumsum(colSums(PA))
+
+  com_data <- data.frame(
+    date = dates,
+    year = years,
+    comulative = comulative,
+    comulative_ID = comulative_identification
+  )
+
+  return(com_data)
+}
+
+# --- apply to Caretta caretta ---
+com_data_Caretta <- build_comulative(PA_Caretta, counterr_Caretta)
+
+# --- apply to Chelonia mydas ---
+com_data_Chelonia <- build_comulative(PA_Chelonia, counterr_Chelonia)
+
+# plot for Caretta caretta
+plot_Caretta <- com_data_Caretta %>%
+  ggplot(aes(x = date, y = comulative)) +
+  geom_line(color = "#8b634b", linewidth = 1.2) + 
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = c(0.02, 0.10))) +
+  labs(
+    title = bquote(bold("(a)") ~ "Loggerhead sea turtle"),
+    x = "Year",
+    y = "Number of identified individuals"
+  ) +
+  theme_minimal(base_size = 18) + 
+  theme(
+    panel.grid = element_blank(),     
+    axis.line = element_line(),       
+    axis.ticks = element_line(),      
+    plot.title = element_text(size = 14, face = "bold", hjust = 0), # Bold title with (a)
+    axis.title.x = element_text(margin = margin(t = 6)),
+    axis.title.y = element_text(margin = margin(r = 6)),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+# plot for Chelonia mydas
+plot_Chelonia <- com_data_Chelonia %>%
+  ggplot(aes(x = date, y = comulative)) +
+  geom_line(color = "#3B7C70", linewidth = 1.2) +
+  scale_x_date(date_breaks = "1 year", date_labels = "%Y", expand = expansion(mult = c(0.02, 0.10))) +
+  labs(
+    title = bquote(bold("(b)") ~ "Green sea turtle"),
+    x = "Year",
+    y = "Number of identified individuals"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    panel.grid = element_blank(),
+    axis.line = element_line(),
+    axis.ticks = element_line(),
+    plot.title = element_text(size = 14, hjust = 0), 
+    axis.title.x = element_text(margin = margin(t = 6)),
+    axis.title.y = element_text(margin = margin(r = 6)),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+# Plot them together for the paper
+# 1. Define the exact labels we will use
+# We use 'quoted' names inside the string so the parser doesn't crash on spaces
+label_a <- "bold('(a)') ~ 'Loggerhead sea turtle'"
+label_b <- "bold('(b)') ~ 'Green sea turtle'"
+
+# 2. Combine and prepare data
+com_data_combined <- bind_rows(
+  com_data_Caretta %>% mutate(species = label_a),
+  com_data_Chelonia %>% mutate(species = label_b)
+)
+
+# 3. Set factors to ensure correct order (a before b)
+com_data_combined$species <- factor(com_data_combined$species, levels = c(label_a, label_b))
+
+# 4. Create the plot
+Discovery_curves <- ggplot(com_data_combined, aes(x = date, y = comulative, color = species)) +
+  geom_line(linewidth = 1.2) +
+  facet_wrap(~ species, nrow = 1, labeller = label_parsed) +
+  scale_x_date(
+    date_breaks = "1 year", 
+    date_labels = "%Y", 
+    expand = expansion(mult = c(0, 0))
+  ) +
+  # Use the variables here to ensure the names match the data exactly
+  scale_color_manual(values = setNames(c("#8b634b", "#3B7C70"), c(label_a, label_b))) +
+  labs(
+    x = "Year",
+    y = "Number of identified individuals",
+    title = NULL 
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    panel.grid = element_blank(),
+    axis.line = element_line(),
+    axis.ticks = element_line(),
+    legend.position = "none", 
+    strip.text = element_text(hjust = 0, size = 18), 
+    strip.background = element_blank(),
+    axis.title.x = element_text(margin = margin(t = 6)),
+    axis.title.y = element_text(margin = margin(r = 6)),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+Discovery_curves
+```
+
+Plotting the curves together
+```{r discovery-combined}
+# 1. Combine data with simpler species names for the legend
+com_data_combined <- bind_rows(
+  com_data_Caretta %>% mutate(Species = "Loggerhead sea turtle"),
+  com_data_Chelonia %>% mutate(Species = "Green sea turtle")
+)
+
+# 2. Create the combined plot
+Discovery_curves <- ggplot(com_data_combined, aes(x = date, y = comulative, color = Species)) +
+  geom_line(linewidth = 1.2) +
+  # Use custom colors
+  scale_color_manual(values = c("Loggerhead sea turtle" = "#8b634b", 
+                                "Green sea turtle" = "#3B7C70")) +
+  scale_x_date(
+    date_breaks = "1 year", 
+    date_labels = "%Y", 
+    expand = expansion(mult = c(0.02, 0.05))
+  ) +
+  labs(
+    title = "Discovery Curves of Identified Individuals",
+    x = "Year",
+    y = "Number of identified individuals",
+    color = "Species"
+  ) +
+  theme_minimal(base_size = 18) +
+  theme(
+    panel.grid = element_blank(),
+    axis.line = element_line(),
+    axis.ticks = element_line(),
+    legend.position = "bottom", # Moves legend below the plot
+    plot.title = element_text(size = 16, face = "bold"),
+    axis.title.x = element_text(margin = margin(t = 6)),
+    axis.title.y = element_text(margin = margin(r = 6)),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+Discovery_curves
+```
+
+now we add a total of observation for each individual to create a frequency histogram
+```{r frequency}
+
+# helper function to build frequency data and plot
+plot_frequency <- function(PA_df, color, title) {
+  frequencies <- as.data.frame(table(rowSums(PA_df)))
+  frequencies <- as.data.frame(frequencies)
+
+  ggplot(frequencies, aes(x = Var1, y = Freq)) +
+    geom_bar(fill = color, alpha = 0.6, stat = "identity") +
+    theme_minimal() +
+    theme(
+      text = element_text(size = 12),
+      axis.text = element_text(size = 10)
+    ) +
+    xlab("Number of observations") +
+    ylab("Number of Individuals") +
+    ggtitle(title)
+}
+
+# Caretta caretta
+plot_Caretta_freq <- plot_frequency(PA_Caretta, "#8b634b",  "Loggerhead sea turtle")
+
+# Chelonia mydas (different color)
+plot_Chelonia_freq <- plot_frequency(PA_Chelonia, "#3B7C70", "Green sea turtle")
+
+# display plots
+plot_Caretta_freq
+plot_Chelonia_freq
+
+```
+Now we generate a supplumentary dataset about the individuals
+
+```{r individual-table}
+sup_tbl <- data %>%
+  select(Turtle_ID, Turtle.name, sex, size) %>%
+  distinct() %>%
+  arrange(Turtle_ID)
+```
+
+Now we apply a closure test - The population is not close! 
+
+```{r closure-tests}
+# ---- Caretta: closure test on occasions with >= 1 detection ----
+PA_cl <- PA_Caretta[, colSums(PA_Caretta) > 0, drop = FALSE]
+
+captures <- do.call(rbind, lapply(seq_len(nrow(PA_cl)), function(i){
+  occ <- which(PA_cl[i, ] > 0L)
+  if (!length(occ)) return(NULL)
+  data.frame(session = 1L, ID = rownames(PA_cl)[i], occasion = occ, trapID = 1L)
+}))
+
+trps <- make.grid(nx = 1, ny = 1, detector = "proximity")
+rownames(trps) <- "1"
+
+ch <- make.capthist(captures, trps, noccasions = ncol(PA_cl))
+closure.test(ch)             # Otis et al. 1978
+res <- closure.test(ch, SB = TRUE)  # Stanley & Burnham 1999
+# Otis test (z and p)
+res$Otis
+# Overall SB test
+res$Xc
+# Direction of violation
+res$NRvsJS   # gains (recruitment)
+res$NMvsJS   # losses (mortality/emigration)
+# Occasion-specific components (where it happens)
+res$compNRvsJS
+res$compNMvsJS
+
+###########################################################################
+# ---- Chelonia: closure test on occasions with >= 1 detection ----
+PA_cl <- PA_Chelonia[, colSums(PA_Chelonia) > 0, drop = FALSE]
+
+captures <- do.call(rbind, lapply(seq_len(nrow(PA_cl)), function(i){
+  occ <- which(PA_cl[i, ] > 0L)
+  if (!length(occ)) return(NULL)
+  data.frame(session = 1L, ID = rownames(PA_cl)[i], occasion = occ, trapID = 1L)
+}))
+
+trps <- make.grid(nx = 1, ny = 1, detector = "proximity")
+rownames(trps) <- "1"
+
+ch <- make.capthist(captures, trps, noccasions = ncol(PA_cl))
+closure.test(ch)                    # Otis et al. 1978
+res <- closure.test(ch, SB = TRUE)  # Stanley & Burnham 1999
+# Otis test (z and p)
+res$Otis
+# Overall SB test
+res$Xc
+# Direction of violation
+res$NRvsJS   # gains (recruitment)
+res$NMvsJS   # losses (mortality/emigration)
+# Occasion-specific components (where it happens)
+res$compNRvsJS
+res$compNMvsJS
+```
+
+********************Monthly detection**********
+
+```{r monthly}
+monthly_individual_counts <- function(PA_df,
+                                      species_name,
+                                      date_formats = c("%d/%m/%Y", "%Y-%m-%d")) {
+  M <- as.matrix(PA_df)
+  storage.mode(M) <- "integer"
+
+  cols <- colnames(M)
+  parsed <- NULL
+
+  # parse dates from column names
+  for (fmt in date_formats) {
+    try_dates <- as.Date(cols, format = fmt)
+    if (all(!is.na(try_dates))) { parsed <- try_dates; break }
+  }
+  if (is.null(parsed)) stop("Could not parse PA column names as dates.")
+
+  # year-month label
+  ym <- format(parsed, "%Y-%m")
+
+  # for each year-month: count individuals seen at least once
+  split_ix <- split(seq_along(ym), ym)
+
+  counts <- sapply(split_ix, function(ix) {
+    # turtles with >=1 detection in any day of that month
+    sum(rowSums(M[, ix, drop = FALSE]) > 0L)
+  })
+
+  out <- data.frame(
+    Species       = species_name,
+    YearMonth     = names(counts),
+    n_individuals = as.integer(counts),
+    row.names     = NULL
+  )
+
+  # optional: split Year and Month into separate columns
+  out$Year  <- as.integer(substr(out$YearMonth, 1, 4))
+  out$Month <- as.integer(substr(out$YearMonth, 6, 7))
+
+  out[order(out$Year, out$Month), ]
+}
+
+monthly_Caretta  <- monthly_individual_counts(PA_Caretta,  "Caretta caretta")
+monthly_Chelonia <- monthly_individual_counts(PA_Chelonia, "Chelonia mydas")
+
+monthly_both <- bind_rows(monthly_Caretta, monthly_Chelonia)
+
+# create a Date for plotting (first day of month)
+monthly_both <- monthly_both %>%
+  mutate(Date = as.Date(paste0(YearMonth, "-01")))
+
+plot_monthly <- monthly_both %>%
+  ggplot(aes(x = Date, y = n_individuals, fill = Species)) +
+  geom_col() +
+  facet_wrap(~ Species, ncol = 1, scales = "free_y") +
+  scale_x_date(
+    date_breaks = "1 month",
+    date_labels = "%Y-%m",
+    expand = c(0,0)
+  ) +
+  scale_fill_manual(values = c(
+    "Caretta caretta" = "#8b634b",
+    "Chelonia mydas"  = "#3B7C70"
+  )) +
+  xlab("Month") +
+  ylab("Number of individuals sighted") +
+  theme_minimal() +
+  theme(
+    text = element_text(size = 12),
+    axis.text.x = element_text(size =7, angle = 90, vjust = 0.5, hjust = 1),
+    legend.position = "none"   # each facet already labeled
+  )
+
+
+plot_monthly
+
+top_months <- monthly_both %>%
+  group_by(Species) %>%
+  slice_max(n_individuals, n = 3, with_ties = FALSE) %>%
+  arrange(Species, desc(n_individuals))
+
+top_months
+
+### individuals identified per month
+monthly_by_month <- function(PA_df,
+                             species_name,
+                             date_formats = c("%d/%m/%Y", "%Y-%m-%d")) {
+  
+  M <- as.matrix(PA_df)
+  storage.mode(M) <- "integer"
+  
+  cols <- colnames(M)
+  parsed <- NULL
+  
+  # parse dates
+  for (fmt in date_formats) {
+    try_dates <- as.Date(cols, format = fmt)
+    if (all(!is.na(try_dates))) { parsed <- try_dates; break }
+  }
+  if (is.null(parsed)) stop("Could not parse PA dates.")
+  
+  # extract month number
+  month_num <- as.integer(format(parsed, "%m"))
+  
+  # group columns by month
+  split_ix <- split(seq_along(month_num), month_num)
+  
+  # count individuals seen in each month (pooled across all years)
+  counts <- sapply(split_ix, function(ix) {
+    sum(rowSums(M[, ix, drop = FALSE]) > 0)
+  })
+  
+  data.frame(
+    Species        = species_name,
+    Month          = as.integer(names(counts)),
+    n_individuals  = as.integer(counts)
+  )
+}
+
+monthOnly_Caretta  <- monthly_by_month(PA_Caretta,  "Caretta caretta")
+monthOnly_Chelonia <- monthly_by_month(PA_Chelonia, "Chelonia mydas")
+monthOnly_both <- rbind(monthOnly_Caretta, monthOnly_Chelonia)
+
+Inds_per_month <- ggplot(monthOnly_both, aes(x = Month, y = n_individuals, fill = Species)) +
+  geom_col(position = "dodge") +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  scale_fill_manual(values = c(
+    "Caretta caretta" = "#8b634b",
+    "Chelonia mydas"  = "#3B7C70"
+  )) +
+  xlab("Month") +
+  ylab("Number of individuals sighted (pooled across years)") +
+  theme_minimal() +
+  theme(text = element_text(size = 12))
+
+Inds_per_month
+
+```
+
+Summarize to yearly presence and absence
+
+```{r yearly-histories}
+summarize_year <- function(PA_df, date_formats = c("%d/%m/%Y", "%Y-%m-%d")) {
+  M <- as.matrix(PA_df)
+  storage.mode(M) <- "integer"
+  ids <- rownames(M)
+  if (is.null(ids)) ids <- paste0("ID_", seq_len(nrow(M)))
+
+  # parse column names as dates
+  cols <- colnames(M)
+  parsed <- NULL
+  for (fmt in date_formats) {
+    try <- as.Date(cols, format = fmt)
+    if (all(!is.na(try))) { parsed <- try; break }
+  }
+  if (is.null(parsed)) stop("Could not parse PA column names as dates.")
+
+  yrs <- format(parsed, "%Y")
+
+  # summarize encounters per year
+  Y <- sapply(split(seq_along(yrs), yrs),
+              function(ix) as.integer(rowSums(M[, ix, drop = FALSE]) > 0))
+
+  # keep only rows with rowSums > 0
+  keep <- rowSums(Y) > 0
+  Y <- Y[keep, , drop = FALSE]
+  ids <- ids[keep]
+
+  Y <- as.data.frame(Y)
+  Y <- Y[, order(colnames(Y)), drop = FALSE]   # sort years ascending
+  Y <- cbind(Turtle_ID = ids, Y)
+  rownames(Y) <- NULL
+  Y
+}
+
+# Apply to both species
+year_Caretta  <- summarize_year(PA_Caretta)
+year_Chelonia <- summarize_year(PA_Chelonia)
+```
+
+Summarise to smaller periods based on months
+
+```{r seasonal-histories}
+periods_def <- list(
+  Spring = c(2,3,4,5,6,7),   
+  Fall = c(8,9,10,11,12,1))
+
+summarize_periods <- function(
+  PA_df,
+  date_formats = c("%d/%m/%Y", "%Y-%m-%d"),
+  periods = periods_def  # default: use the object you defined above
+) {
+  M <- as.matrix(PA_df)
+  storage.mode(M) <- "integer"
+
+  # row IDs
+  ids <- rownames(M)
+  if (is.null(ids)) ids <- paste0("ID_", seq_len(nrow(M)))
+
+  # parse column names as dates
+  cols <- colnames(M)
+  parsed <- NULL
+  for (fmt in date_formats) {
+    try_dates <- as.Date(cols, format = fmt)
+    if (all(!is.na(try_dates))) { parsed <- try_dates; break }
+  }
+  if (is.null(parsed)) stop("Could not parse PA column names as dates.")
+
+  yrs  <- as.integer(format(parsed, "%Y"))
+  mons <- as.integer(format(parsed, "%m"))
+
+  # assign each date to a period label like "2025_DecMar"
+  period_labels <- character(length(cols))
+
+  for (j in seq_along(cols)) {
+    m <- mons[j]
+    y <- yrs[j]
+    found <- FALSE
+
+    for (pname in names(periods)) {
+      pm <- periods[[pname]]
+
+      if (m %in% pm) {
+        # label each season by the year it STARTS in
+        wraps <- is.unsorted(pm)                       # TRUE for Fall = 8..12,1
+        season_year <- if (wraps && m < pm[1]) y - 1L else y
+
+        period_labels[j] <- paste0(season_year, "_", pname)
+        found <- TRUE
+        break
+      }
+    }
+
+    if (!found) {
+      stop("Month ", m, " (date ", parsed[j], ") not covered by any period definition.")
+    }
+  }
+  # group columns by period label and mark presence/absence per season
+  split_ix <- split(seq_along(period_labels), period_labels)
+
+  Y <- sapply(split_ix, function(ix) {
+    as.integer(rowSums(M[, ix, drop = FALSE]) > 0L)
+  })
+
+  # if only one period, sapply might return a vector -> coerce to matrix
+  if (is.null(dim(Y))) {
+    Y <- matrix(Y, nrow = nrow(M), dimnames = list(NULL, names(split_ix)))
+  }
+
+  # keep only turtles that appear in at least one period
+  keep <- rowSums(Y) > 0
+  Y <- Y[keep, , drop = FALSE]
+  ids <- ids[keep]
+
+  # order columns chronologically by their label (e.g. 2023_AprJul, 2023_AugNov, 2024_DecMar, ...)
+  lab_year   <- as.integer(sub("_.*", "", colnames(Y)))
+  lab_season <- factor(sub("^\\d{4}_", "", colnames(Y)), levels = names(periods))
+  Y <- Y[, order(lab_year, lab_season), drop = FALSE]
+
+  Y <- as.data.frame(Y)
+  Y <- cbind(Turtle_ID = ids, Y)
+  rownames(Y) <- NULL
+  Y
+}
+
+season_Caretta  <- summarize_periods(PA_Caretta,  periods = periods_def)
+season_Chelonia <- summarize_periods(PA_Chelonia, periods = periods_def)
+
+```
+
+Site fidality
+
+```{r fidelity-v1}
+
+get_sighting_summary <- function(year_df, season_df, species_name) {
+ # remove ID column
+ Y <- year_df[, -1, drop = FALSE]
+ S <- season_df[, -1, drop = FALSE]
+
+ # yearly + seasonal sighting rates
+ Y_rate <- rowSums(Y) / ncol(Y)
+ S_rate <- rowSums(S) / ncol(S)
+
+ data.frame(
+   Species = species_name,
+   Criteria = c("Yearly", "Seasonal"),
+   mean= c(mean(Y_rate), mean(S_rate)),
+   sd= c(sd(Y_rate),  sd(S_rate)),
+   min = c(min(Y_rate),min(S_rate)),
+   max = c(max(Y_rate),max(S_rate))
+  )
+}
+
+summary_Caretta <- get_sighting_summary(year_Caretta, season_Caretta, "Caretta")
+summary_Chelonia <- get_sighting_summary(year_Chelonia, season_Chelonia, "Chelonia")
+
+Sighting_rates_all <- rbind(summary_Caretta, summary_Chelonia)
+Sighting_rates_all
+
+#### Now we do individual site fidelity to identify more residents turtles
+
+get_individual_fidelity <- function(year_df, season_df, PA_df, species_name) {
+ # IDs from the yearly table
+ ids <- year_df$Turtle_ID
+
+ # yearly / seasonal 0–1 matrices
+ Y <- year_df[, -1, drop = FALSE]
+ S <- season_df[, -1, drop = FALSE]
+
+ # per-individual proportions of years / periods in which they were seen
+ yearly_fidelity<- rowSums(Y) / ncol(Y)
+ seasonal_fidelity <- rowSums(S) / ncol(S)
+
+ # total number of captures from the full daily PA (rows must be Turtle_ID)
+ M <- as.matrix(PA_df)
+ total_captures <- rowSums(M[ids, , drop = FALSE])
+
+data.frame(
+   Species = species_name,
+   Turtle_ID = ids,
+   yearly_fidelity = yearly_fidelity,
+   seasonal_fidelity = seasonal_fidelity,
+   total_captures= total_captures
+  )
+}
+fid_Caretta <- get_individual_fidelity(year_Caretta, season_Caretta, PA_Caretta, "Caretta")
+fid_Chelonia <- get_individual_fidelity(year_Chelonia, season_Chelonia, PA_Chelonia, "Chelonia")
+
+fidelity_all <- rbind(fid_Caretta, fid_Chelonia)
+high_fid <- subset(fidelity_all, yearly_fidelity > 0.4)
+
+# (exploratory version; the version used in the paper is in the next chunk)
+
+fidelity_all
+```
+
+Site fidelity was calculated as the proportion of years (or seasons) between first identification and the end of the study in which an individual was re-sighted
+
+```{r fidelity}
+
+get_individual_fidelity <- function(year_df, season_df, PA_df, species_name) {
+  ids <- year_df$Turtle_ID
+  Y <- as.matrix(year_df[, -1])
+  S <- as.matrix(season_df[, -1])
+
+  # Fidelity = proportion of periods AFTER the first sighting (until end of study)
+  # in which the turtle was re-sighted. The first sighting itself is not counted.
+  calc_study_end_fidelity <- function(mat) {
+    apply(mat, 1, function(row) {
+      indices <- which(row > 0)
+      if (length(indices) == 0) return(c(fidelity = NA, first_idx = NA, last_idx = NA, n_after = NA))
+
+      first   <- min(indices)
+      last    <- ncol(mat)            # always the last period of the study
+      n_after <- last - first         # periods remaining after first sighting
+
+      fidelity <- if (n_after == 0) NA else sum(row[(first + 1):last]) / n_after
+
+      return(c(fidelity = fidelity, first_idx = first, last_idx = last, n_after = n_after))
+    })
+  }
+
+  res_Y <- t(calc_study_end_fidelity(Y))
+  res_S <- t(calc_study_end_fidelity(S))
+
+  first_year <- colnames(Y)[res_Y[, "first_idx"]]
+  last_year  <- colnames(Y)[res_Y[, "last_idx"]]   # end of study
+
+  M <- as.matrix(PA_df)
+  total_captures <- rowSums(M[ids, , drop = FALSE])
+
+  data.frame(
+    Species           = species_name,
+    Turtle_ID         = ids,
+    First_Sighting    = first_year,
+    Last_Sighting     = last_year,
+    years_after_first = res_Y[, "n_after"],
+    yearly_fidelity   = res_Y[, "fidelity"],
+    seasonal_fidelity = res_S[, "fidelity"],
+    total_captures    = total_captures
+  )
+}
+
+fid_Caretta  <- get_individual_fidelity(year_Caretta,  season_Caretta,  PA_Caretta,  "Caretta")
+fid_Chelonia <- get_individual_fidelity(year_Chelonia, season_Chelonia, PA_Chelonia, "Chelonia")
+
+fidelity_all <- rbind(fid_Caretta, fid_Chelonia)
+
+# residents: re-sighted in >40% of later years, with at least 3 years of follow-up
+high_fid <- subset(fidelity_all, yearly_fidelity > 0.4 & years_after_first >= 3)
+
+write.csv(fidelity_all, file = "../output/tables/Site_Fidelity_all.csv", row.names = FALSE)
+fidelity_all
+
+```
+
+Plotting the site fidality
+
+```{r fidelity-plot}
+
+generate_seasonal_plot <- function(PA_df, species_title, periods = periods_def) {
+  # 1. Convert PA matrix to long format (Turtle_ID are the row names)
+  pa_long <- as.data.frame(PA_df) %>%
+    mutate(Turtle_ID = rownames(.)) %>%
+    pivot_longer(-Turtle_ID, names_to = "date_str", values_to = "seen") %>%
+    filter(seen > 0)
+
+  # 2. Extract Date, Year and Month
+  pa_long <- pa_long %>%
+    mutate(
+      date  = as.Date(date_str, format = "%d/%m/%Y"),
+      Month = as.numeric(format(date, "%m")),
+      Year  = as.numeric(format(date, "%Y"))
+    )
+
+  # 3. Assign seasons using the SAME rule as summarize_periods()
+  pa_long$Season <- NA_character_
+  for (pname in names(periods)) {
+    pm   <- periods[[pname]]
+    in_p <- pa_long$Month %in% pm
+    pa_long$Season[in_p] <- pname
+    # wrap-around season (e.g. Aug-Jan): months before its start month
+    # belong to the season that started the previous year
+    if (is.unsorted(pm)) {
+      wrap <- in_p & pa_long$Month < pm[1]
+      pa_long$Year[wrap] <- pa_long$Year[wrap] - 1
+    }
+  }
+  pa_long$Year   <- as.character(pa_long$Year)
+  pa_long$Season <- factor(pa_long$Season, levels = names(periods))
+
+  # 4. One entry per Year/Season per turtle, sorted by first year seen
+  plot_data <- pa_long %>%
+    group_by(Turtle_ID) %>%
+    mutate(first_year = min(as.numeric(Year))) %>%
+    ungroup() %>%
+    distinct(Turtle_ID, Year, Season, first_year) %>%
+    mutate(Turtle_ID = reorder(Turtle_ID, first_year))
+
+  # 5. Plot
+  ggplot(plot_data, aes(x = Year, y = Turtle_ID, color = Season)) +
+    geom_point(size = 2.5, position = position_dodge(width = 0.6)) +
+    scale_color_manual(values = c("Spring" = "#FFB6C1", "Fall" = "#5DADE2")) +
+    labs(
+      title    = species_title,
+      subtitle = "Seasonal sightings by individual over time",
+      x = "Study Year",
+      y = "Individual Turtle ID",
+      color = "Season"
+    ) +
+    theme_minimal(base_size = 14) +
+    theme(
+      axis.text.y = element_text(size = 7),
+      panel.grid.major.y = element_line(color = "grey95"),
+      panel.grid.minor = element_blank(),
+      legend.position = "bottom"
+    )
+}
+
+# Apply to both species
+plot_Caretta  <- generate_seasonal_plot(PA_Caretta,  "Caretta caretta")
+plot_Chelonia <- generate_seasonal_plot(PA_Chelonia, "Chelonia mydas")
+
+print(plot_Caretta)
+print(plot_Chelonia)
+```
+
+
+************* Mark Recapture models ***************************
+
+Goodness of fit test for CJS
+```{r gof}
+
+run_gof_tests <- function(year_df) {
+  # remove ID column if present
+  if ("Turtle_ID" %in% colnames(year_df)) {
+    mat <- as.matrix(year_df[, -1, drop = FALSE])
+  } else {
+    mat <- as.matrix(year_df)
+  }
+  storage.mode(mat) <- "integer"
+
+  # run GOF tests
+  GOF_test <- overall_CJS(mat, freq = rep(1, nrow(mat)))
+  t3sr <- test3sr(mat, freq = rep(1, nrow(mat)))
+  t3sm <- test3sm(mat, freq = rep(1, nrow(mat)))
+  t2ct <- test2ct(mat, freq = rep(1, nrow(mat)))
+  t2cl <- test2cl(mat, freq = rep(1, nrow(mat)))
+
+  # variance inflation factor
+  var_inf <- GOF_test$chi2 / GOF_test$degree_of_freedom
+
+  list(
+    GOF = GOF_test,
+    test3sr = t3sr,
+    test3sm = t3sm,
+    test2ct = t2ct,
+    test2cl = t2cl,
+    variance_inflation_factor = var_inf
+  )
+}
+
+# Apply to both species
+gof_Caretta  <- run_gof_tests(year_Caretta)
+gof_Chelonia <- run_gof_tests(year_Chelonia)
+
+# Examples to inspect results:
+gof_table <- data.frame(
+  Species = c("Caretta", "Chelonia"),
+  chi2    = c(gof_Caretta$GOF$chi2,              gof_Chelonia$GOF$chi2),
+  df      = c(gof_Caretta$GOF$degree_of_freedom, gof_Chelonia$GOF$degree_of_freedom),
+  p       = c(gof_Caretta$GOF$p_value,           gof_Chelonia$GOF$p_value),
+  c_hat   = c(gof_Caretta$variance_inflation_factor, gof_Chelonia$variance_inflation_factor)
+)
+gof_table
+
+# component tests: only the overall test line of each
+gof_Caretta$test3sr$test3sr;  gof_Chelonia$test3sr$test3sr   # transience
+gof_Caretta$test3sm$test3sm;  gof_Chelonia$test3sm$test3sm
+gof_Caretta$test2ct$test2ct;  gof_Chelonia$test2ct$test2ct   # trap dependence
+gof_Caretta$test2cl$test2cl;  gof_Chelonia$test2cl$test2cl
+
+
+
+```
+
+*********************CJS***************************
+
+Now we organize the data structure to fit Mark and apply on yearly sampling 
+
+```{r mark-data}
+
+# Organize data for MARK: capture history + all individual info
+# (sex and size are kept in the data, but not used in the models)
+make_mark_df <- function(year_df, sup_tbl) {
+  yr_cols <- grep("^\\d{4}$", names(year_df), value = TRUE)   # year columns, in order
+
+  out <- year_df %>%
+    left_join(sup_tbl, by = "Turtle_ID") %>%
+    unite(col = "ch", all_of(yr_cols), sep = "", remove = FALSE) %>%
+    column_to_rownames(var = "Turtle_ID")
+
+  out$ch   <- as.character(out$ch)
+  out$sex  <- as.factor(out$sex)
+  out$size <- as.factor(out$size)
+  out
+}
+
+mark_Caretta  <- make_mark_df(year_Caretta,  sup_tbl)
+mark_Chelonia <- make_mark_df(year_Chelonia, sup_tbl)
+
+# checks
+head(mark_Caretta)
+nrow(mark_Caretta);  nrow(year_Caretta)     # must be equal (no duplicated turtles)
+nrow(mark_Chelonia); nrow(year_Chelonia)
+table(nchar(mark_Caretta$ch))               # all 10
+table(nchar(mark_Chelonia$ch))              # all 8
+```
+
+Or we can organize the data structure and apply on seasonal sampling 
+
+```{r mark-data-seasonal}
+# Seasonal capture histories for MARK (not used in the paper; kept for future use)
+# Keeps all individual info (sex, size), like the yearly version.
+make_season_mark_df <- function(season_df, sup_tbl, periods = periods_def) {
+  occ_cols <- grep("^\\d{4}_", names(season_df), value = TRUE)   # already in time order
+
+  out <- season_df %>%
+    left_join(sup_tbl, by = "Turtle_ID") %>%
+    unite(col = "ch", all_of(occ_cols), sep = "", remove = FALSE) %>%
+    column_to_rownames(var = "Turtle_ID")
+
+  out$ch   <- as.character(out$ch)
+  out$sex  <- as.factor(out$sex)
+  out$size <- as.factor(out$size)
+
+  # time intervals between consecutive seasons (in seasons):
+  # 1 for adjacent seasons, 2+ if a season with no surveys is missing in between
+  yr  <- as.integer(sub("_.*", "", occ_cols))
+  ssn <- match(sub("^\\d{4}_", "", occ_cols), names(periods))
+  season_index <- yr * length(periods) + ssn
+  intervals <- diff(season_index)
+
+  list(data = out, occ_cols = occ_cols, time_intervals = intervals)
+}
+
+season_mark_Caretta  <- make_season_mark_df(season_Caretta,  sup_tbl)
+season_mark_Chelonia <- make_season_mark_df(season_Chelonia, sup_tbl)
+
+# checks
+season_mark_Caretta$occ_cols          # Spring before Fall each year
+season_mark_Caretta$time_intervals    # 1 = adjacent seasons, 2 = one season skipped
+nrow(season_mark_Caretta$data); nrow(season_Caretta)   # equal (no duplicated turtles)
+```
+
+
+Run the CJS model on Loggerhead sea turtles - change to year / season depends on what you want to run
+
+```{r cjs-loggerhead}
+# ---- 1. Process data for CJS ----
+# To use sex/size models later: switch to the commented process.data/ddl lines
+mark_Caretta.processes <- process.data(mark_Caretta, model = "CJS")
+# mark_Caretta.processes <- process.data(mark_Caretta, model = "CJS", groups = c("size", "sex"))
+
+mark_Caretta.ddl <- make.design.data(mark_Caretta.processes)
+
+# ---- 2. Model set ----
+run.year_Caretta <- function() {
+  ## Phi structures
+  Phidot          <- list(formula = ~ 1)
+  Phitime         <- list(formula = ~ time)
+  Phi_Size        <- list(formula = ~ size)
+  Phi_Sex         <- list(formula = ~ sex)
+  Phi_SizeSex     <- list(formula = ~ size + sex)
+  Phitime_SizeSex <- list(formula = ~ time + size + sex)
+
+  ## p structures (no effort: p(t) absorbs year-to-year differences in effort)
+  pdot          <- list(formula = ~ 1)
+  ptime         <- list(formula = ~ time)
+  p_Size        <- list(formula = ~ size)
+  p_Sex         <- list(formula = ~ sex)
+  p_SizeSex     <- list(formula = ~ size + sex)
+  ptime_SizeSex <- list(formula = ~ time + size + sex)
+
+  # 1. Phi: Constant
+  BT.Y.phidot.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = pdot))
+  BT.Y.phidot.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = ptime))
+  #BT.Y.phidot.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = p_Size))
+  #BT.Y.phidot.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = p_Sex))
+  #BT.Y.phidot.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = p_SizeSex))
+  #BT.Y.phidot.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phidot, p = ptime_SizeSex))
+
+  # 2. Phi: Time
+  BT.Y.phitime.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = pdot))
+  BT.Y.phitime.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = ptime))
+  #BT.Y.phitime.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = p_Size))
+  #BT.Y.phitime.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = p_Sex))
+  #BT.Y.phitime.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = p_SizeSex))
+  #BT.Y.phitime.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime, p = ptime_SizeSex))
+
+  # 3. Phi: Size
+  #BT.Y.Phi_Size.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = pdot))
+  #BT.Y.Phi_Size.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = ptime))
+  #BT.Y.Phi_Size.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = p_Size))
+  #BT.Y.Phi_Size.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = p_Sex))
+  #BT.Y.Phi_Size.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = p_SizeSex))
+  #BT.Y.Phi_Size.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Size, p = ptime_SizeSex))
+
+  # 4. Phi: Sex
+  #BT.Y.Phi_Sex.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = pdot))
+  #BT.Y.Phi_Sex.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = ptime))
+  #BT.Y.Phi_Sex.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = p_Size))
+  #BT.Y.Phi_Sex.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = p_Sex))
+  #BT.Y.Phi_Sex.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = p_SizeSex))
+  #BT.Y.Phi_Sex.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_Sex, p = ptime_SizeSex))
+
+  # 5. Phi: Size + Sex
+  #BT.Y.Phi_SizeSex.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = pdot))
+  #BT.Y.Phi_SizeSex.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = ptime))
+  #BT.Y.Phi_SizeSex.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_Size))
+  #BT.Y.Phi_SizeSex.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_Sex))
+  #BT.Y.Phi_SizeSex.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_SizeSex))
+  #BT.Y.Phi_SizeSex.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phi_SizeSex, p = ptime_SizeSex))
+
+  # 6. Phi: Time + Size + Sex
+  #BT.Y.Phitime_SizeSex.pdot          <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = pdot))
+  #BT.Y.Phitime_SizeSex.ptime         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = ptime))
+  #BT.Y.Phitime_SizeSex.p_Size        <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_Size))
+  #BT.Y.Phitime_SizeSex.p_Sex         <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_Sex))
+  #BT.Y.Phitime_SizeSex.p_SizeSex     <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_SizeSex))
+  #BT.Y.Phitime_SizeSex.ptime_SizeSex <- mark(mark_Caretta.processes, mark_Caretta.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = ptime_SizeSex))
+
+  collect.models()
+}
+
+# ---- 3. Run and inspect model selection ----
+BT_Yearly_CJS_results <- run.year_Caretta()
+BT_Yearly_CJS_results$model.table
+
+# best model: results[[1]] is alphabetical, NOT necessarily the best
+best_BT_CJS <- BT_Yearly_CJS_results[[as.numeric(rownames(BT_Yearly_CJS_results$model.table)[1])]]
+best_BT_CJS$results$real
+```
+
+
+Model average if we have several models under 2 delta AICc
+
+```{r cjs-model-average}
+# This averages the real parameters (the actual probabilities)
+phi_avg_BT <- RMark::model.average(BT_Yearly_CJS_results, parameter = "Phi",vcv = TRUE)
+p_avg_BT   <- RMark::model.average(BT_Yearly_CJS_results, parameter = "p",vcv = TRUE)
+# View the results
+phi_avg_BT$estimates
+p_avg_BT$estimates
+```
+
+
+Now for Green sea turtles -  change to year / season depends on what you want to run
+
+```{r cjs-green}
+# ---- 1. Process data for CJS ----
+# To use sex/size models later: switch to the commented process.data line
+mark_Chelonia.processes <- process.data(mark_Chelonia, model = "CJS")
+# mark_Chelonia.processes <- process.data(mark_Chelonia, model = "CJS", groups = c("size", "sex"))
+
+mark_Chelonia.ddl <- make.design.data(mark_Chelonia.processes)
+
+# ---- 2. Model set ----
+run.year_Chelonia <- function() {
+  ## Phi structures
+  Phidot          <- list(formula = ~ 1)
+  Phitime         <- list(formula = ~ time)
+  Phi_Size        <- list(formula = ~ size)
+  Phi_Sex         <- list(formula = ~ sex)
+  Phi_SizeSex     <- list(formula = ~ size + sex)
+  Phitime_SizeSex <- list(formula = ~ time + size + sex)
+
+  ## p structures (no effort: p(t) absorbs year-to-year differences in effort)
+  pdot          <- list(formula = ~ 1)
+  ptime         <- list(formula = ~ time)
+  p_Size        <- list(formula = ~ size)
+  p_Sex         <- list(formula = ~ sex)
+  p_SizeSex     <- list(formula = ~ size + sex)
+  ptime_SizeSex <- list(formula = ~ time + size + sex)
+
+  # 1. Phi: Constant
+  GT.Y.phidot.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = pdot))
+  GT.Y.phidot.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = ptime))
+  #GT.Y.phidot.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = p_Size))
+  #GT.Y.phidot.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = p_Sex))
+  #GT.Y.phidot.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = p_SizeSex))
+  #GT.Y.phidot.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phidot, p = ptime_SizeSex))
+
+  # 2. Phi: Time
+  GT.Y.phitime.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = pdot))
+  GT.Y.phitime.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = ptime))
+  #GT.Y.phitime.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = p_Size))
+  #GT.Y.phitime.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = p_Sex))
+  #GT.Y.phitime.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = p_SizeSex))
+  #GT.Y.phitime.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime, p = ptime_SizeSex))
+
+  # 3. Phi: Size
+  #GT.Y.Phi_Size.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = pdot))
+  #GT.Y.Phi_Size.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = ptime))
+  #GT.Y.Phi_Size.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = p_Size))
+  #GT.Y.Phi_Size.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = p_Sex))
+  #GT.Y.Phi_Size.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = p_SizeSex))
+  #GT.Y.Phi_Size.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Size, p = ptime_SizeSex))
+
+  # 4. Phi: Sex
+  #GT.Y.Phi_Sex.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = pdot))
+  #GT.Y.Phi_Sex.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = ptime))
+  #GT.Y.Phi_Sex.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = p_Size))
+  #GT.Y.Phi_Sex.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = p_Sex))
+  #GT.Y.Phi_Sex.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = p_SizeSex))
+  #GT.Y.Phi_Sex.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_Sex, p = ptime_SizeSex))
+
+  # 5. Phi: Size + Sex
+  #GT.Y.Phi_SizeSex.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = pdot))
+  #GT.Y.Phi_SizeSex.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = ptime))
+  #GT.Y.Phi_SizeSex.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_Size))
+  #GT.Y.Phi_SizeSex.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_Sex))
+  #GT.Y.Phi_SizeSex.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = p_SizeSex))
+  #GT.Y.Phi_SizeSex.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phi_SizeSex, p = ptime_SizeSex))
+
+  # 6. Phi: Time + Size + Sex
+  #GT.Y.Phitime_SizeSex.pdot          <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = pdot))
+  #GT.Y.Phitime_SizeSex.ptime         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = ptime))
+  #GT.Y.Phitime_SizeSex.p_Size        <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_Size))
+  #GT.Y.Phitime_SizeSex.p_Sex         <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_Sex))
+  #GT.Y.Phitime_SizeSex.p_SizeSex     <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = p_SizeSex))
+  #GT.Y.Phitime_SizeSex.ptime_SizeSex <- mark(mark_Chelonia.processes, mark_Chelonia.ddl, model.parameters = list(Phi = Phitime_SizeSex, p = ptime_SizeSex))
+
+  collect.models()
+}
+
+# ---- 3. Run and inspect model selection ----
+GT_Yearly_CJS_results <- run.year_Chelonia()
+GT_Yearly_CJS_results$model.table
+
+# best model: results[[1]] is alphabetical, NOT necessarily the best
+best_GT_CJS <- GT_Yearly_CJS_results[[as.numeric(rownames(GT_Yearly_CJS_results$model.table)[1])]]
+best_GT_CJS$results$real
+```
+
+
+*************** POPAN MODELS *******************************************************
+
+For Caretta
+
+```{r popan-loggerhead}
+## -------------------------------------------------
+## 1. POPAN setup for Caretta
+## -------------------------------------------------
+n_occ_Caretta    <- nchar(mark_Caretta$ch[1])          # 10 years
+time_int_Caretta <- rep(1, n_occ_Caretta - 1)
+
+popan_Caretta.proc <- process.data(
+  mark_Caretta,
+  model          = "POPAN",
+  # groups       = c("size", "sex"),   # only if size/sex models are switched on
+  time.intervals = time_int_Caretta
+)
+popan_Caretta.ddl <- make.design.data(popan_Caretta.proc)
+
+## -------------------------------------------------
+## 2. Parameter structures (no effort: p(t) absorbs year-to-year effort)
+## -------------------------------------------------
+Phi_dot   <- list(formula = ~ 1)
+Phi_time  <- list(formula = ~ time)
+#Phi_size <- list(formula = ~ size)
+
+p_dot     <- list(formula = ~ 1)
+p_time    <- list(formula = ~ time)
+#p_size   <- list(formula = ~ size)
+
+pent_dot  <- list(formula = ~ 1)
+pent_time <- list(formula = ~ time)
+
+N_dot     <- list(formula = ~ 1)
+#N_size   <- list(formula = ~ size)   # with groups, N should be ~ size (one N per group)
+
+## -------------------------------------------------
+## 3. Model set
+## -------------------------------------------------
+run.popan_Caretta <- function() {
+  BT.P.phidot.pdot.pentdot    <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_dot,  pent = pent_dot,  N = N_dot))
+  BT.P.phidot.pdot.penttime   <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_dot,  pent = pent_time, N = N_dot))
+  BT.P.phidot.ptime.pentdot   <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_time, pent = pent_dot,  N = N_dot))
+  BT.P.phidot.ptime.penttime  <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_time, pent = pent_time, N = N_dot))
+  BT.P.phitime.pdot.pentdot   <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_dot,  pent = pent_dot,  N = N_dot))
+  BT.P.phitime.pdot.penttime  <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_dot,  pent = pent_time, N = N_dot))
+  BT.P.phitime.ptime.pentdot  <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_time, pent = pent_dot,  N = N_dot))
+  BT.P.phitime.ptime.penttime <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_time, pent = pent_time, N = N_dot))
+
+  ## size models (need groups = "size" in process.data and N = N_size)
+  #BT.P.phisize.pdot.pentdot  <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+  #  model.parameters = list(Phi = Phi_size, p = p_dot, pent = pent_dot, N = N_size))
+  #BT.P.phisize.ptime.penttime <- mark(popan_Caretta.proc, popan_Caretta.ddl,
+  #  model.parameters = list(Phi = Phi_size, p = p_time, pent = pent_time, N = N_size))
+
+  collect.models()
+}
+
+## -------------------------------------------------
+## 4. Run and inspect
+## -------------------------------------------------
+Caretta_POPAN_results <- run.popan_Caretta()
+Caretta_POPAN_results$model.table
+Caretta_POPAN_results$model.table[, c("model", "npar", "AICc", "DeltaAICc", "weight")]
+# (final_par_BT is printed below, after it is built)
+# best model (results[[1]] is alphabetical, NOT the best)
+best_Caretta_POPAN <- Caretta_POPAN_results[[as.numeric(rownames(Caretta_POPAN_results$model.table)[1])]]
+best_Caretta_POPAN$results$real
+
+## -------------------------------------------------
+## 5. Parameter table: real estimates + superpopulation (N.gross)
+## -------------------------------------------------
+real_params  <- best_Caretta_POPAN$results$real
+final_par_BT <- data.frame(parameter = rownames(real_params),          # labels from MARK, not typed by hand
+                           real_params[, c("estimate", "se", "lcl", "ucl")],
+                           row.names = NULL)
+
+deriv_Caretta <- popan.derived(popan_Caretta.proc, best_Caretta_POPAN)
+deriv_Caretta <- popan.derived(popan_Caretta.proc, best_Caretta_POPAN)
+
+if (is.data.frame(deriv_Caretta$NGross)) {
+  # grouped model: table with NGross, se, LCL, UCL
+  ng_est <- deriv_Caretta$NGross$NGross
+  ng_se  <- deriv_Caretta$NGross$se
+} else {
+  # ungrouped model: plain number + variance-covariance matrix
+  ng_est <- as.numeric(deriv_Caretta$NGross)
+  ng_se  <- sqrt(as.numeric(deriv_Caretta$NGross.vcv))
+}
+
+final_par_BT <- rbind(final_par_BT, data.frame(
+  parameter = "N.gross",
+  estimate  = ng_est,
+  se        = ng_se,
+  lcl       = ng_est - 1.96 * ng_se,
+  ucl       = ng_est + 1.96 * ng_se
+))
+final_par_BT
+
+# check: N.gross should be about real N + number of turtles identified
+nrow(mark_Caretta)
+```
+
+For Chelonia
+
+```{r popan-green}
+## -------------------------------------------------
+## 1. POPAN setup for Chelonia
+## -------------------------------------------------
+n_occ_Chelonia    <- nchar(mark_Chelonia$ch[1])        # 8 years (2018-2025)
+time_int_Chelonia <- rep(1, n_occ_Chelonia - 1)
+
+popan_Chelonia.proc <- process.data(
+  mark_Chelonia,
+  model          = "POPAN",
+  # groups       = c("size", "sex"),   # only if size/sex models are switched on
+  time.intervals = time_int_Chelonia
+)
+popan_Chelonia.ddl <- make.design.data(popan_Chelonia.proc)
+
+## -------------------------------------------------
+## 2. Parameter structures (no effort: p(t) absorbs year-to-year effort)
+## -------------------------------------------------
+Phi_dot   <- list(formula = ~ 1)
+Phi_time  <- list(formula = ~ time)
+#Phi_size <- list(formula = ~ size)
+
+p_dot     <- list(formula = ~ 1)
+p_time    <- list(formula = ~ time)
+#p_size   <- list(formula = ~ size)
+
+pent_dot  <- list(formula = ~ 1)
+pent_time <- list(formula = ~ time)
+
+N_dot     <- list(formula = ~ 1)
+#N_size   <- list(formula = ~ size)   # with groups, N should be ~ size (one N per group)
+
+## -------------------------------------------------
+## 3. Model set
+## -------------------------------------------------
+run.popan_Chelonia <- function() {
+  GT.P.phidot.pdot.pentdot    <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_dot,  pent = pent_dot,  N = N_dot))
+  GT.P.phidot.pdot.penttime   <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_dot,  pent = pent_time, N = N_dot))
+  GT.P.phidot.ptime.pentdot   <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_time, pent = pent_dot,  N = N_dot))
+  GT.P.phidot.ptime.penttime  <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_dot,  p = p_time, pent = pent_time, N = N_dot))
+  GT.P.phitime.pdot.pentdot   <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_dot,  pent = pent_dot,  N = N_dot))
+  GT.P.phitime.pdot.penttime  <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_dot,  pent = pent_time, N = N_dot))
+  GT.P.phitime.ptime.pentdot  <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_time, pent = pent_dot,  N = N_dot))
+  GT.P.phitime.ptime.penttime <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+    model.parameters = list(Phi = Phi_time, p = p_time, pent = pent_time, N = N_dot))
+
+  ## size models (need groups = "size" in process.data and N = N_size)
+  #GT.P.phisize.pdot.pentdot   <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+  #  model.parameters = list(Phi = Phi_size, p = p_dot, pent = pent_dot, N = N_size))
+  #GT.P.phisize.ptime.penttime <- mark(popan_Chelonia.proc, popan_Chelonia.ddl,
+  #  model.parameters = list(Phi = Phi_size, p = p_time, pent = pent_time, N = N_size))
+
+  collect.models()
+}
+
+## -------------------------------------------------
+## 4. Run and inspect
+## -------------------------------------------------
+Chelonia_POPAN_results <- run.popan_Chelonia()
+Chelonia_POPAN_results$model.table[, c("model", "npar", "AICc", "DeltaAICc", "weight")]
+
+# best model = FIRST row of the AICc table (keep [1])
+best_Chelonia_POPAN <- Chelonia_POPAN_results[[as.numeric(rownames(Chelonia_POPAN_results$model.table)[1])]]
+best_Chelonia_POPAN$model.name
+best_Chelonia_POPAN$results$real
+
+## -------------------------------------------------
+## 5. Parameter table: real estimates + N.gross
+## -------------------------------------------------
+real_params  <- best_Chelonia_POPAN$results$real
+final_par_GT <- data.frame(parameter = rownames(real_params),
+                           real_params[, c("estimate", "se", "lcl", "ucl")],
+                           row.names = NULL)
+
+deriv_Chelonia <- popan.derived(popan_Chelonia.proc, best_Chelonia_POPAN)
+ng_est <- as.numeric(deriv_Chelonia$NGross)
+ng_se  <- sqrt(as.numeric(deriv_Chelonia$NGross.vcv))
+
+final_par_GT <- rbind(final_par_GT, data.frame(
+  parameter = "N.gross",
+  estimate  = ng_est,
+  se        = ng_se,
+  lcl       = ng_est - 1.96 * ng_se,
+  ucl       = ng_est + 1.96 * ng_se
+))
+final_par_GT
+
+nrow(mark_Chelonia)   # green turtles identified
+```
+
+
+Merge to a final table
+
+```{r popan-table}
+final_par_BT$species <- "Caretta"
+final_par_BT$model   <- best_Caretta_POPAN$model.name
+final_par_GT$species <- "Chelonia"
+final_par_GT$model   <- best_Chelonia_POPAN$model.name
+
+final_par_all <- rbind(final_par_BT, final_par_GT)
+final_par_all
+
+write.csv(final_par_all,
+          file = "../output/tables/POPAN_parameters_all_species.csv",
+          row.names = FALSE)
+```
+
+For yearly data
+
+```{r annual-abundance}
+## 1. Derived quantities from the BEST models (already selected)
+deriv_Caretta  <- popan.derived(popan_Caretta.proc,  best_Caretta_POPAN)
+deriv_Chelonia <- popan.derived(popan_Chelonia.proc, best_Chelonia_POPAN)
+
+## 2. Yearly abundance with uncertainty
+make_year_N <- function(deriv, year_df, species_name) {
+  yrs  <- grep("^\\d{4}$", names(year_df), value = TRUE)   # already in order
+  N_df <- as.data.frame(deriv$N)
+
+  # log-normal 95% CI (never below 0)
+  C <- exp(1.96 * sqrt(log(1 + (N_df$se / N_df$N)^2)))
+
+  data.frame(
+    year    = yrs,
+    N       = N_df$N,
+    se      = N_df$se,
+    lcl     = N_df$N / C,
+    ucl     = N_df$N * C,
+    species = species_name
+  )
+}
+
+N_year_both <- bind_rows(
+  make_year_N(deriv_Caretta,  year_Caretta,  "Loggerhead sea turtle"),
+  make_year_N(deriv_Chelonia, year_Chelonia, "Green sea turtle")
+)
+N_year_both$year <- factor(N_year_both$year, levels = sort(unique(N_year_both$year)))
+N_year_both
+write.csv(N_year_both, "../output/tables/FigS4_annual_abundance.csv", row.names = FALSE)
+
+## 3. Plot (Supplementary Fig. S4)
+figS4 <- ggplot(N_year_both, aes(x = year, y = N, fill = species)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.75) +
+  geom_errorbar(aes(ymin = lcl, ymax = ucl),
+                position = position_dodge(width = 0.8), width = 0.25) +
+  scale_fill_manual(values = c("Loggerhead sea turtle" = "#8b634b",
+                               "Green sea turtle"      = "#3B7C70")) +
+  labs(x = "Year", y = expression("Estimated annual abundance (" * N[t] * ")"), fill = NULL) +
+  theme_minimal(base_size = 14) +
+  theme(panel.grid = element_blank(),
+        axis.line = element_line(),
+        axis.ticks = element_line(),
+        legend.position = "bottom",
+        axis.text.x = element_text(angle = 45, hjust = 1))
+figS4
+ggsave("../output/figures/FigS4_annual_abundance.png", figS4, width = 6.5, height = 4.2, dpi = 300, bg = "white")
+
+deriv_Caretta$NGross
+deriv_Chelonia$NGross
+```
+For seasonal N (not run: seasonal POPAN models were not used in the paper)
+
+```{r seasonal-abundance, eval = FALSE}
+## Seasonal abundance plot - requires SEASONAL POPAN models, e.g.:
+##   popan_season_Caretta.proc  <- process.data(season_mark_Caretta$data, model = "POPAN",
+##                                   time.intervals = season_mark_Caretta$time_intervals)
+##   best_season_Caretta_POPAN  <- (best model from a seasonal POPAN model set)
+## (same for Chelonia). season_mark_* come from make_season_mark_df().
+
+## 1. Derived quantities from the BEST seasonal models
+deriv_season_Caretta  <- popan.derived(popan_season_Caretta.proc,  best_season_Caretta_POPAN)
+deriv_season_Chelonia <- popan.derived(popan_season_Chelonia.proc, best_season_Chelonia_POPAN)
+
+## 2. Abundance per season, with log-normal 95% CI
+make_season_N <- function(deriv, season_mark, species_name) {
+  occ_cols <- season_mark$occ_cols                 # already in time order (no sort!)
+  N_df     <- as.data.frame(deriv$N)
+
+  # grouped models give one row per group x occasion: sum over groups
+  # (SE combined assuming independence between groups)
+  if ("Group" %in% names(N_df) || nrow(N_df) > length(occ_cols)) {
+    N_df$Occasion <- rep(seq_along(occ_cols), length.out = nrow(N_df))
+    N_df <- N_df %>%
+      group_by(Occasion) %>%
+      summarise(N = sum(N), se = sqrt(sum(se^2)), .groups = "drop")
+  }
+
+  if (nrow(N_df) != length(occ_cols)) {
+    stop("Number of N estimates does not match number of seasons - is this a seasonal model?")
+  }
+
+  C <- exp(1.96 * sqrt(log(1 + (N_df$se / N_df$N)^2)))
+
+  data.frame(
+    season  = occ_cols,
+    N       = N_df$N,
+    se      = N_df$se,
+    lcl     = N_df$N / C,
+    ucl     = N_df$N * C,
+    species = species_name
+  )
+}
+
+N_season_both <- bind_rows(
+  make_season_N(deriv_season_Caretta,  season_mark_Caretta,  "Loggerhead sea turtle"),
+  make_season_N(deriv_season_Chelonia, season_mark_Chelonia, "Green sea turtle")
+)
+
+## 3. Chronological order of seasons (year, then Spring before Fall)
+season_levels <- unique(N_season_both$season)
+season_levels <- season_levels[order(
+  as.integer(sub("_.*", "", season_levels)),
+  match(sub("^\\d{4}_", "", season_levels), names(periods_def))
+)]
+N_season_both$season <- factor(N_season_both$season, levels = season_levels)
+N_season_both
+
+## 4. Plot
+ggplot(N_season_both, aes(x = season, y = N, fill = species)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.75) +
+  geom_errorbar(aes(ymin = lcl, ymax = ucl),
+                position = position_dodge(width = 0.8), width = 0.25) +
+  scale_fill_manual(values = c("Loggerhead sea turtle" = "#8b634b",
+                               "Green sea turtle"      = "#3B7C70")) +
+  labs(x = "Sampling period", y = "Estimated abundance (N)", fill = NULL) +
+  theme_minimal(base_size = 14) +
+  theme(panel.grid = element_blank(),
+        axis.line = element_line(),
+        axis.ticks = element_line(),
+        legend.position = "bottom",
+        axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+
+

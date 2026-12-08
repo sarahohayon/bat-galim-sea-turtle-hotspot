@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use these data or code, please cite the article and this repository."
+title: "Bat Galim sea turtle hotspot: data and code"
+authors:
+  - family-names: Ohayon
+    given-names: Sarah
+    affiliation: "National Institute of Oceanography, Israel Oceanographic and Limnological Research (IOLR), Haifa, Israel"
+    email: saraorca@gmail.com
+  - family-names: Biran
+    given-names: Nadav
+    affiliation: "Bat-Galim Sea Defenders, Haifa, Israel"
+  - family-names: Raz
+    given-names: Tal
+    affiliation: "Tal Mermaid, Bat Galim, Haifa, Israel"
+  - family-names: Rilov
+    given-names: Gil
+    affiliation: "National Institute of Oceanography, Israel Oceanographic and Limnological Research (IOLR), Haifa, Israel; Marine Biology Department, Charney School of Marine Science, University of Haifa, Haifa, Israel"
+  - family-names: Mevorach
+    given-names: Yaly
+    affiliation: "Marine Biology Department, Charney School of Marine Science, University of Haifa, Haifa, Israel; Kadas Nexus, Leon H. Charney School of Marine Sciences, University of Haifa, Israel"
+repository-code: "https://github.com/sarahohayon/bat-galim-sea-turtle-hotspot"
+license: MIT
+version: 1.0.0
+date-released: 2026-12-04

@@ -1,0 +1,7 @@
+species,class,n,mean_fidelity,sd_fidelity,pct
+Green turtle,Recently identified,31,NA,NA,70.5
+Green turtle,Resident,8,0.96,0.12,18.2
+Green turtle,Transient,5,0.16,0.22,11.4
+Loggerhead turtle,Recently identified,37,NA,NA,50.7
+Loggerhead turtle,Resident,7,0.67,0.18,9.6
+Loggerhead turtle,Transient,29,0.11,0.13,39.7
